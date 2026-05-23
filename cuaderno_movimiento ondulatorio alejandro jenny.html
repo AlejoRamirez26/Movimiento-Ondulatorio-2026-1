@@ -1,0 +1,2239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cuaderno Digital — Movimiento Ondulatorio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Lato:wght@300;400;700&family=Dancing+Script:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/p5@1.9.0/lib/p5.min.js"></script>
+
+<style>
+:root {
+  --paper: #fafaf5;
+  --grid-color: #d0d8e8;
+  --ink: #1a1a2e;
+  --slate: #2c3e50;
+  --sepia: #5d4e37;
+  --gold: #c9a96e;
+  --purple: #8e44ad;
+  --margin-note: #7f8c8d;
+  --ring: #b0b8c8;
+  --ring-shine: #e8ecf4;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: linear-gradient(135deg, #2c3e50 0%, #1a1a2e 50%, #34495e 100%);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Lato', sans-serif;
+  color: var(--ink);
+  padding: 20px;
+  overflow-x: hidden;
+}
+
+/* ===== NOTEBOOK WRAPPER ===== */
+.notebook-scene {
+  width: 100%;
+  max-width: 1200px;
+  position: relative;
+  perspective: 2000px;
+}
+
+.notebook {
+  display: flex;
+  width: 100%;
+  min-height: 750px;
+  position: relative;
+  filter: drop-shadow(0 30px 60px rgba(0,0,0,0.5));
+}
+
+/* ===== RINGS ===== */
+.rings-container {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 0;
+  bottom: 0;
+  width: 40px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  padding: 30px 0;
+  pointer-events: none;
+}
+
+.ring {
+  width: 36px;
+  height: 22px;
+  border: 4px solid var(--ring);
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--ring-shine) 0%, var(--ring) 50%, #8892a0 100%);
+  box-shadow: inset 0 2px 4px rgba(255,255,255,0.4), 0 2px 6px rgba(0,0,0,0.3);
+  position: relative;
+}
+.ring::before {
+  content: '';
+  position: absolute;
+  top: 2px; left: 6px; right: 6px; bottom: 2px;
+  border-radius: 50%;
+  background: linear-gradient(to bottom, rgba(255,255,255,0.3), transparent);
+}
+
+/* ===== PAGES ===== */
+.page {
+  flex: 1;
+  background: var(--paper);
+  position: relative;
+  overflow: hidden;
+  min-height: 750px;
+  padding: 40px 30px 40px;
+}
+
+.page-left {
+  border-radius: 4px 0 0 4px;
+  border-right: 1px solid #e0e4ec;
+  box-shadow: inset -5px 0 15px rgba(0,0,0,0.05);
+  padding-right: 45px;
+}
+
+.page-right {
+  border-radius: 0 4px 4px 0;
+  border-left: 1px solid #e0e4ec;
+  box-shadow: inset 5px 0 15px rgba(0,0,0,0.05);
+  padding-left: 45px;
+  position: relative;
+  transform-style: preserve-3d;
+}
+
+/* Grid pattern */
+.page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--grid-color) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+  background-size: 20px 20px;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Red margin line on left page */
+.page-left::after {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0;
+  left: 65px;
+  width: 1px;
+  background: rgba(200,100,100,0.3);
+}
+
+/* ===== PAGE FLIP ANIMATION ===== */
+.page-flip-overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  z-index: 50;
+  transform-origin: left center;
+  transform: rotateY(0deg);
+  transition: transform 0.6s ease-in-out;
+  backface-visibility: hidden;
+  display: none;
+  border-radius: 0 4px 4px 0;
+}
+
+.page-flip-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--grid-color) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+  background-size: 20px 20px;
+  opacity: 0.5;
+}
+
+.page-flip-overlay::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, rgba(0,0,0,0.08), transparent 30%);
+}
+
+.page-flip-overlay.back {
+  background: #f0ede6;
+}
+
+/* ===== TYPOGRAPHY ===== */
+h1.page-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.9em;
+  color: var(--slate);
+  line-height: 1.2;
+  margin-bottom: 6px;
+  position: relative;
+  z-index: 1;
+}
+
+h2.section-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.3em;
+  color: var(--sepia);
+  border-bottom: 2px solid var(--gold);
+  padding-bottom: 4px;
+  margin: 16px 0 10px;
+  position: relative;
+  z-index: 1;
+}
+
+h3.sub-title {
+  font-family: 'Lato', sans-serif;
+  font-size: 1em;
+  font-weight: 700;
+  color: var(--slate);
+  margin: 12px 0 6px;
+  position: relative;
+  z-index: 1;
+}
+
+p, li {
+  font-size: 0.87em;
+  line-height: 1.7;
+  color: var(--ink);
+  position: relative;
+  z-index: 1;
+}
+
+.authors {
+  font-family: 'Playfair Display', serif;
+  font-style: italic;
+  color: var(--margin-note);
+  font-size: 0.9em;
+  margin-bottom: 6px;
+}
+
+.subtitle-text {
+  font-size: 0.82em;
+  color: var(--sepia);
+  font-style: italic;
+  margin-bottom: 16px;
+}
+
+.margin-note {
+  font-family: 'Dancing Script', cursive;
+  font-size: 0.82em;
+  color: var(--margin-note);
+  border-left: 2px solid var(--gold);
+  padding-left: 8px;
+  margin: 12px 0;
+  font-style: italic;
+  line-height: 1.5;
+  position: relative;
+  z-index: 1;
+}
+
+.quote-block {
+  background: rgba(201, 169, 110, 0.08);
+  border-left: 3px solid var(--gold);
+  padding: 10px 14px;
+  margin: 14px 0;
+  border-radius: 0 6px 6px 0;
+  position: relative;
+  z-index: 1;
+}
+
+.quote-block em {
+  font-family: 'Playfair Display', serif;
+  font-size: 0.88em;
+  color: var(--sepia);
+}
+
+.page-number {
+  position: absolute;
+  bottom: 16px;
+  font-family: 'Playfair Display', serif;
+  font-size: 0.75em;
+  color: var(--margin-note);
+}
+.page-left .page-number { left: 30px; }
+.page-right .page-number { right: 30px; }
+
+/* ===== EQUATIONS (KaTeX styled) ===== */
+.equation-box {
+  background: rgba(93, 78, 55, 0.05);
+  border: 1px solid rgba(201,169,110,0.4);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin: 10px 0;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+}
+
+.eq-label {
+  font-size: 0.72em;
+  color: var(--margin-note);
+  text-align: right;
+  font-style: italic;
+}
+
+/* ===== TABLES ===== */
+.comparison-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78em;
+  margin: 10px 0;
+  position: relative;
+  z-index: 1;
+}
+.comparison-table th {
+  background: var(--slate);
+  color: white;
+  padding: 6px 10px;
+  font-family: 'Lato', sans-serif;
+  font-weight: 700;
+}
+.comparison-table td {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--grid-color);
+  vertical-align: top;
+}
+.comparison-table tr:nth-child(even) td { background: rgba(0,0,0,0.02); }
+
+/* ===== SVG DIAGRAMS ===== */
+.diagram-container {
+  background: rgba(250,250,245,0.8);
+  border: 1px solid var(--grid-color);
+  border-radius: 8px;
+  padding: 8px;
+  margin: 10px 0;
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+
+.diagram-label {
+  font-size: 0.72em;
+  color: var(--margin-note);
+  text-align: center;
+  font-style: italic;
+  margin-top: 4px;
+}
+
+/* ===== SIMULATION CONTAINERS ===== */
+.sim-container {
+  background: #f5f8ff;
+  border: 1px solid #c8d0e8;
+  border-radius: 10px;
+  padding: 10px;
+  margin: 12px 0;
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+}
+
+.sim-title {
+  font-size: 0.75em;
+  font-weight: 700;
+  color: var(--purple);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.sim-controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.sim-controls label {
+  font-size: 0.72em;
+  color: var(--slate);
+}
+
+.sim-controls input[type=range] {
+  width: 90px;
+  accent-color: var(--purple);
+}
+
+.sim-controls span {
+  font-size: 0.72em;
+  color: var(--purple);
+  font-weight: 700;
+  min-width: 28px;
+}
+
+/* ===== CONCEPT MAP ===== */
+.concept-map-container {
+  position: relative;
+  z-index: 1;
+  background: rgba(250,250,245,0.8);
+  border: 1px solid var(--grid-color);
+  border-radius: 10px;
+  padding: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+
+/* ===== NAVIGATION ===== */
+.nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 20px;
+  position: relative;
+  z-index: 10;
+}
+
+.nav-btn {
+  background: var(--gold);
+  color: white;
+  border: none;
+  padding: 10px 24px;
+  border-radius: 6px;
+  font-family: 'Lato', sans-serif;
+  font-size: 0.9em;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+  text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+}
+.nav-btn:hover { background: #b8894e; transform: translateY(-2px); }
+.nav-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+.page-indicator {
+  font-family: 'Playfair Display', serif;
+  color: white;
+  font-size: 0.9em;
+  min-width: 100px;
+  text-align: center;
+  opacity: 0.8;
+}
+
+/* ===== UTILITY BAR ===== */
+.utility-bar {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  background: rgba(255,255,255,0.08);
+  border-radius: 12px;
+  padding: 10px 20px;
+}
+
+.utility-bar-label {
+  font-family: 'Dancing Script', cursive;
+  color: var(--gold);
+  font-size: 0.9em;
+  margin-right: 4px;
+}
+
+.util-btn {
+  background: rgba(255,255,255,0.12);
+  color: white;
+  border: 1px solid rgba(255,255,255,0.2);
+  padding: 7px 14px;
+  border-radius: 20px;
+  font-size: 0.8em;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.util-btn:hover { background: rgba(255,255,255,0.22); transform: translateY(-1px); }
+
+/* ===== CHATBOT ===== */
+.chatbot-bubble {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  z-index: 1000;
+}
+
+.chatbot-toggle {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--purple), #6c3483);
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(142,68,173,0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6em;
+  transition: transform 0.2s;
+  color: white;
+}
+.chatbot-toggle:hover { transform: scale(1.1); }
+
+.chatbot-panel {
+  position: absolute;
+  bottom: 75px;
+  right: 0;
+  width: 340px;
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+  overflow: hidden;
+  display: none;
+  flex-direction: column;
+  max-height: 500px;
+  border: 1px solid rgba(142,68,173,0.2);
+}
+.chatbot-panel.open { display: flex; }
+
+.chatbot-header {
+  background: linear-gradient(135deg, #2c3e50, #1a1a2e);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.chatbot-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.chatbot-avatar svg { width: 100%; height: 100%; }
+
+.chatbot-info h4 {
+  color: white;
+  font-family: 'Playfair Display', serif;
+  font-size: 0.95em;
+}
+.chatbot-info p {
+  color: var(--gold);
+  font-size: 0.72em;
+  opacity: 0.9;
+}
+
+.chatbot-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #f8f9fc;
+  max-height: 300px;
+}
+
+.msg {
+  max-width: 88%;
+  padding: 9px 13px;
+  border-radius: 12px;
+  font-size: 0.82em;
+  line-height: 1.5;
+}
+.msg.bot {
+  background: white;
+  border: 1px solid #e0e4ec;
+  align-self: flex-start;
+  border-radius: 4px 12px 12px 12px;
+  color: var(--ink);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+}
+.msg.user {
+  background: var(--purple);
+  color: white;
+  align-self: flex-end;
+  border-radius: 12px 12px 4px 12px;
+}
+
+.chatbot-input-area {
+  padding: 12px;
+  border-top: 1px solid #e0e4ec;
+  display: flex;
+  gap: 8px;
+  background: white;
+}
+
+.chatbot-input-area input {
+  flex: 1;
+  border: 1px solid #d0d8e8;
+  border-radius: 20px;
+  padding: 8px 14px;
+  font-size: 0.82em;
+  font-family: 'Lato', sans-serif;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.chatbot-input-area input:focus { border-color: var(--purple); }
+
+.chatbot-send {
+  background: var(--purple);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  cursor: pointer;
+  font-size: 0.9em;
+  transition: background 0.2s;
+}
+.chatbot-send:hover { background: #6c3483; }
+
+/* ===== QR MODAL ===== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 2000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+
+.modal-box {
+  background: white;
+  border-radius: 16px;
+  padding: 28px;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  max-width: 320px;
+  width: 90%;
+}
+.modal-box h3 {
+  font-family: 'Playfair Display', serif;
+  color: var(--slate);
+  margin-bottom: 16px;
+}
+.modal-box p {
+  font-size: 0.82em;
+  color: var(--margin-note);
+  margin-top: 12px;
+}
+.modal-close {
+  margin-top: 16px;
+  background: var(--slate);
+  color: white;
+  border: none;
+  padding: 8px 20px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.85em;
+}
+
+/* ===== TOOLTIP ===== */
+.tooltip {
+  position: absolute;
+  background: var(--slate);
+  color: white;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.75em;
+  max-width: 200px;
+  line-height: 1.4;
+  z-index: 500;
+  pointer-events: none;
+  display: none;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+
+/* ===== WAVE DIAGRAM SVG ===== */
+.animated-wave-svg .wave-path {
+  animation: waveShift 3s linear infinite;
+}
+
+@keyframes waveShift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-60px); }
+}
+
+/* ===== PAGE TRANSITION CLASSES ===== */
+.flip-active {
+  display: block !important;
+  animation: flipPage 0.6s ease-in-out forwards;
+}
+
+@keyframes flipPage {
+  0% { transform: rotateY(0deg); opacity: 1; }
+  50% { transform: rotateY(-50deg); opacity: 0.8; background: #f0ede6; }
+  100% { transform: rotateY(-100deg); opacity: 0; }
+}
+
+@keyframes flipPageReverse {
+  0% { transform: rotateY(-100deg); opacity: 0; }
+  50% { transform: rotateY(-50deg); opacity: 0.8; background: #f0ede6; }
+  100% { transform: rotateY(0deg); opacity: 1; }
+}
+
+.flip-reverse {
+  display: block !important;
+  animation: flipPageReverse 0.6s ease-in-out forwards;
+}
+
+/* ===== HUYGENS DIAGRAM ===== */
+.huygens-canvas-container {
+  position: relative;
+  z-index: 1;
+}
+
+/* ===== CONCEPT MAP NODES ===== */
+.cmap-node {
+  cursor: pointer;
+  transition: filter 0.2s;
+}
+.cmap-node:hover { filter: brightness(1.15); }
+.cmap-node.active rect { fill: #8e44ad !important; }
+.cmap-node.active text { fill: white !important; }
+
+/* ===== SNELL DIAGRAM ===== */
+.snell-diagram text {
+  font-family: 'Lato', sans-serif;
+  font-size: 11px;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+  .notebook { flex-direction: column; }
+  .page-left, .page-right { border-radius: 4px; border: none; }
+  .rings-container { display: none; }
+  .chatbot-bubble { bottom: 16px; right: 16px; }
+  .chatbot-panel { width: 290px; }
+}
+
+/* ===== WAVE ANIMATION ===== */
+.wave-animate {
+  animation: waveSlide 4s linear infinite;
+}
+@keyframes waveSlide {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -60; }
+}
+
+/* ===== PARAM BOX ===== */
+.param-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 10px 0;
+  position: relative;
+  z-index: 1;
+}
+.param-item {
+  background: rgba(44,62,80,0.05);
+  border-radius: 6px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--gold);
+}
+.param-item .param-name {
+  font-size: 0.75em;
+  font-weight: 700;
+  color: var(--sepia);
+}
+.param-item .param-def {
+  font-size: 0.72em;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+/* ===== HUYGENS PRINCIPLE DIAGRAM ===== */
+#huygens-diagram { animation: none; }
+
+/* ===== NODES INTERFERENCIA ===== */
+.interference-canvas {
+  border-radius: 8px;
+  border: 1px solid var(--grid-color);
+}
+
+/* ===== STANDING WAVE DIAGRAM ===== */
+.standing-wave-svg { overflow: visible; }
+</style>
+</head>
+<body>
+
+<!-- ===== NOTEBOOK SCENE ===== -->
+<div class="notebook-scene">
+  <div class="notebook" id="notebook">
+    <!-- Left Page -->
+    <div class="page page-left" id="page-left">
+      <!-- Content injected by JS -->
+    </div>
+
+    <!-- Rings -->
+    <div class="rings-container" id="rings">
+      <div class="ring"></div><div class="ring"></div><div class="ring"></div>
+      <div class="ring"></div><div class="ring"></div><div class="ring"></div>
+      <div class="ring"></div><div class="ring"></div><div class="ring"></div>
+      <div class="ring"></div>
+    </div>
+
+    <!-- Right Page -->
+    <div class="page page-right" id="page-right">
+      <!-- Content injected by JS -->
+      <!-- Flip overlay -->
+      <div class="page-flip-overlay" id="flip-overlay"></div>
+    </div>
+  </div>
+
+  <!-- Navigation -->
+  <div class="nav-bar">
+    <button class="nav-btn" id="btn-prev" disabled onclick="changePage(-1)">← Anterior</button>
+    <div class="page-indicator" id="page-indicator">Páginas 1 — 2</div>
+    <button class="nav-btn" id="btn-next" onclick="changePage(1)">Siguiente →</button>
+  </div>
+
+  <!-- Utility Bar -->
+  <div class="utility-bar">
+    <span class="utility-bar-label">✦ Herramientas</span>
+    <button class="util-btn" onclick="captureScreenshot('png')">📸 PNG</button>
+    <button class="util-btn" onclick="captureScreenshot('jpg')">🖼 JPG</button>
+    <button class="util-btn" onclick="showQR()">🔗 QR</button>
+    <button class="util-btn" onclick="copyLink()">📋 Copiar enlace</button>
+    <button class="util-btn" onclick="shareEmail()">📧 Email</button>
+    <button class="util-btn" onclick="shareWhatsApp()">💬 WhatsApp</button>
+    <button class="util-btn" onclick="shareLinkedIn()">💼 LinkedIn</button>
+    <button class="util-btn" onclick="shareTwitter()">🐦 X/Twitter</button>
+  </div>
+</div>
+
+<!-- ===== QR MODAL ===== -->
+<div class="modal-overlay" id="qr-modal">
+  <div class="modal-box">
+    <h3>Código QR del Cuaderno</h3>
+    <div id="qrcode-container"></div>
+    <p>Escanea para abrir el cuaderno en cualquier dispositivo</p>
+    <button class="modal-close" onclick="document.getElementById('qr-modal').classList.remove('open')">Cerrar</button>
+  </div>
+</div>
+
+<!-- ===== TOOLTIP ===== -->
+<div class="tooltip" id="tooltip"></div>
+
+<!-- ===== CHATBOT ===== -->
+<div class="chatbot-bubble">
+  <div class="chatbot-panel" id="chatbot-panel">
+    <div class="chatbot-header">
+      <div class="chatbot-avatar">
+        <svg viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg">
+          <rect width="44" height="44" fill="#2c3e50"/>
+          <!-- Body / coat -->
+          <rect x="8" y="26" width="28" height="18" rx="4" fill="#1a1a2e"/>
+          <!-- White shirt collar -->
+          <rect x="17" y="25" width="10" height="8" fill="#f5f0e8"/>
+          <!-- Head -->
+          <ellipse cx="22" cy="18" rx="11" ry="12" fill="#d4a574"/>
+          <!-- Hair (long, curly) -->
+          <ellipse cx="22" cy="10" rx="12" ry="7" fill="#3d2b1f"/>
+          <ellipse cx="10" cy="19" rx="3" ry="8" fill="#3d2b1f"/>
+          <ellipse cx="34" cy="19" rx="3" ry="8" fill="#3d2b1f"/>
+          <!-- Eyes -->
+          <ellipse cx="18" cy="18" rx="2" ry="2.2" fill="#2c1810"/>
+          <ellipse cx="26" cy="18" rx="2" ry="2.2" fill="#2c1810"/>
+          <!-- Eye shine -->
+          <circle cx="18.8" cy="17.2" r="0.6" fill="white"/>
+          <circle cx="26.8" cy="17.2" r="0.6" fill="white"/>
+          <!-- Nose -->
+          <ellipse cx="22" cy="21" rx="1.2" ry="0.8" fill="#c09060"/>
+          <!-- Smile -->
+          <path d="M18.5 24 Q22 26.5 25.5 24" stroke="#8b5c3a" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+          <!-- Gold button -->
+          <circle cx="22" cy="30" r="1.5" fill="#c9a96e"/>
+        </svg>
+      </div>
+      <div class="chatbot-info">
+        <h4>Christiaan Huygens</h4>
+        <p>Físico y Matemático · La Haya, 1629</p>
+      </div>
+    </div>
+    <div class="chatbot-messages" id="chat-messages">
+      <div class="msg bot">¡Saludos, estimado estudiante! Soy Christiaan Huygens. Os invito a explorar conmigo los maravillosos misterios del movimiento ondulatorio. Preguntad lo que deseéis sobre ondas, reflexión, difracción, interferencia... ¡o cualquier concepto de este cuaderno!</div>
+    </div>
+    <div class="chatbot-input-area">
+      <input type="text" id="chat-input" placeholder="Pregunta a Huygens..." onkeydown="if(event.key==='Enter')sendMessage()">
+      <button class="chatbot-send" onclick="sendMessage()">➤</button>
+    </div>
+  </div>
+  <button class="chatbot-toggle" onclick="document.getElementById('chatbot-panel').classList.toggle('open')" title="Habla con Huygens">🔭</button>
+</div>
+
+<script>
+// ===================================================
+// PAGE CONTENT DEFINITIONS
+// ===================================================
+const PAGES = [
+  // SPREAD 0: Pages 1 & 2
+  {
+    left: `page1_content`,
+    right: `page2_content`
+  },
+  // SPREAD 1: Pages 3 & 4
+  {
+    left: `page3_content`,
+    right: `page4_content`
+  },
+  // SPREAD 2: Pages 5 & 6
+  {
+    left: `page5_content`,
+    right: `page6_content`
+  },
+  // SPREAD 3: Pages 7 & 8
+  {
+    left: `page7_content`,
+    right: `page8_content`
+  },
+  // SPREAD 4: Pages 9 & 10
+  {
+    left: `page9_content`,
+    right: `page10_content`
+  }
+];
+
+let currentSpread = 0;
+let isAnimating = false;
+let p5Instances = {};
+
+// ===================================================
+// PAGE CONTENT GENERATORS
+// ===================================================
+
+function page1_content() {
+  return `
+    <div style="text-align:center; margin-bottom:16px; position:relative; z-index:1;">
+      <div style="font-family:'Dancing Script',cursive; color:var(--gold); font-size:0.8em; letter-spacing:2px; text-transform:uppercase; margin-bottom:8px;">Unidad I</div>
+      <h1 class="page-title" style="font-size:1.7em; margin-bottom:8px;">Movimiento Ondulatorio:<br><span style="font-size:0.85em; color:var(--sepia);">De la Perturbación a la Propagación</span></h1>
+      <div class="authors">Por: Oscar Alejandro Ramírez Espinosa<br>y Jeny Maritza Mora Cardona</div>
+      <div class="subtitle-text">Principios Fundamentales, Ecuación de Onda<br>y Aplicaciones en Ingeniería Industrial</div>
+    </div>
+    
+    <!-- Wave illustration -->
+    <div class="diagram-container" style="margin:14px 0;">
+      <svg viewBox="0 0 400 180" width="100%" xmlns="http://www.w3.org/2000/svg">
+        <!-- Background -->
+        <rect width="400" height="180" fill="rgba(250,250,245,0.1)" rx="6"/>
+        
+        <!-- Wave on rope -->
+        <g transform="translate(0,90)">
+          <!-- Rope baseline -->
+          <line x1="20" y1="0" x2="380" y2="0" stroke="#d0d8e8" stroke-width="1" stroke-dasharray="4,3"/>
+          
+          <!-- Animated wave -->
+          <path id="wave-path-1" d="M20,0 C50,-45 80,-45 110,0 C140,45 170,45 200,0 C230,-45 260,-45 290,0 C320,45 350,45 380,0" 
+            stroke="#2c3e50" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          
+          <!-- Amplitude arrow -->
+          <line x1="55" y1="0" x2="55" y2="-43" stroke="#e74c3c" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <line x1="55" y1="0" x2="55" y2="43" stroke="#e74c3c" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <text x="60" y="-20" fill="#e74c3c" font-size="12" font-family="serif" font-style="italic">A</text>
+          
+          <!-- Wavelength arrow -->
+          <line x1="110" y1="55" x2="310" y2="55" stroke="#27ae60" stroke-width="1.5" marker-start="url(#arrowhead2)" marker-end="url(#arrowhead2)"/>
+          <text x="195" y="70" fill="#27ae60" font-size="12" font-family="serif" font-style="italic" text-anchor="middle">λ (longitud de onda)</text>
+          
+          <!-- Propagation direction arrow -->
+          <line x1="290" y1="-20" x2="360" y2="-20" stroke="#8e44ad" stroke-width="2" marker-end="url(#arrowhead3)"/>
+          <text x="295" y="-26" fill="#8e44ad" font-size="10" font-family="Lato,sans-serif">v propagación</text>
+          
+          <!-- Oscillation arrows -->
+          <line x1="200" y1="-8" x2="200" y2="-38" stroke="#c9a96e" stroke-width="1.5" marker-end="url(#arrowhead4)"/>
+          <text x="205" y="-22" fill="#c9a96e" font-size="10" font-family="Lato,sans-serif">oscilación</text>
+        </g>
+        
+        <!-- Rope end (tension) -->
+        <circle cx="20" cy="90" r="5" fill="#5d4e37"/>
+        <circle cx="380" cy="90" r="5" fill="#5d4e37"/>
+        
+        <!-- Arrowhead markers -->
+        <defs>
+          <marker id="arrowhead" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L6,3 z" fill="#e74c3c"/>
+          </marker>
+          <marker id="arrowhead2" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L6,3 z" fill="#27ae60"/>
+          </marker>
+          <marker id="arrowhead3" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L6,3 z" fill="#8e44ad"/>
+          </marker>
+          <marker id="arrowhead4" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L6,3 z" fill="#c9a96e"/>
+          </marker>
+        </defs>
+      </svg>
+      <div class="diagram-label">Fig. 1 — Onda viajera transversal en una cuerda bajo tensión</div>
+    </div>
+    
+    <div class="quote-block">
+      <em>"No hay conocimiento más valioso que aquel que nace de la observación paciente de la naturaleza."</em>
+      <div style="text-align:right; font-size:0.72em; color:var(--margin-note); margin-top:4px;">— Christiaan Huygens, 1678</div>
+    </div>
+    
+    <div class="margin-note">✦ Este cuaderno es un viaje desde la perturbación más simple hasta los fenómenos más complejos de la física ondulatoria. Cada página conecta con la siguiente.</div>
+    
+    <span class="page-number">1</span>
+  `;
+}
+
+function page2_content() {
+  return `
+    <h2 class="section-title">¿Qué es una Onda?</h2>
+    
+    <p style="position:relative;z-index:1;"><strong>Definición rigurosa:</strong> Una onda es una <em>perturbación que se propaga</em> transportando <strong>energía y cantidad de movimiento</strong>, pero <strong>sin transferencia neta de masa</strong>. El medio oscila, la energía avanza.</p>
+    
+    <h3 class="sub-title">Clasificación Fundamental</h3>
+    
+    <table class="comparison-table">
+      <tr>
+        <th>Característica</th>
+        <th>Ondas Mecánicas</th>
+        <th>Ondas E.M.</th>
+      </tr>
+      <tr>
+        <td>Medio requerido</td>
+        <td>Sí (sólido, líquido, gas)</td>
+        <td>No (vacío)</td>
+      </tr>
+      <tr>
+        <td>Velocidad en vacío</td>
+        <td>—</td>
+        <td>c ≈ 3×10⁸ m/s</td>
+      </tr>
+      <tr>
+        <td>Ejemplos</td>
+        <td>Sonido, sísmicas, agua</td>
+        <td>Luz, radio, X</td>
+      </tr>
+    </table>
+    
+    <!-- Transverse Wave -->
+    <h3 class="sub-title">Onda Transversal</h3>
+    <div class="diagram-container">
+      <svg viewBox="0 0 340 80" width="100%">
+        <rect width="340" height="80" fill="transparent"/>
+        <line x1="10" y1="40" x2="330" y2="40" stroke="#d0d8e8" stroke-width="1" stroke-dasharray="3,3"/>
+        <path d="M10,40 C30,10 50,10 70,40 C90,70 110,70 130,40 C150,10 170,10 190,40 C210,70 230,70 250,40 C270,10 290,10 310,40" 
+          stroke="#2c3e50" stroke-width="2" fill="none">
+          <animateTransform attributeName="transform" type="translate" from="0,0" to="-60,0" dur="2s" repeatCount="indefinite"/>
+        </path>
+        <!-- Direction arrow -->
+        <line x1="250" y1="15" x2="310" y2="15" stroke="#8e44ad" stroke-width="2" marker-end="url(#arr1)"/>
+        <text x="255" y="12" fill="#8e44ad" font-size="9" font-family="Lato">→ propagación</text>
+        <!-- Oscillation arrows -->
+        <line x1="130" y1="20" x2="130" y2="60" stroke="#e74c3c" stroke-width="1.5" stroke-dasharray="2,2"/>
+        <text x="133" y="35" fill="#e74c3c" font-size="9" font-family="Lato">↕ oscilación</text>
+        <defs>
+          <marker id="arr1" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto">
+            <path d="M0,0 L0,5 L5,2.5 z" fill="#8e44ad"/>
+          </marker>
+        </defs>
+      </svg>
+      <div class="diagram-label">Oscilación ⊥ propagación — Ej: cuerdas, luz</div>
+    </div>
+    
+    <!-- Longitudinal Wave -->
+    <h3 class="sub-title">Onda Longitudinal</h3>
+    <div class="diagram-container">
+      <svg viewBox="0 0 340 60" width="100%">
+        <rect width="340" height="60" fill="transparent"/>
+        <!-- Particles as dots showing compressions and rarefactions -->
+        <g id="long-wave">
+          <circle cx="15" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="24" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="33" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="46" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="63" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="84" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="98" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="110" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="122" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="138" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="159" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="182" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="196" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="210" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="225" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="244" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="267" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="284" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="295" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="308" cy="30" r="3" fill="#2c3e50"/>
+          <circle cx="320" cy="30" r="3" fill="#2c3e50"/>
+        </g>
+        <!-- Labels -->
+        <text x="18" y="52" fill="#e74c3c" font-size="8" font-family="Lato">compresión</text>
+        <text x="55" y="52" fill="#27ae60" font-size="8" font-family="Lato">rarefacción</text>
+        <!-- Direction -->
+        <line x1="280" y1="12" x2="320" y2="12" stroke="#8e44ad" stroke-width="1.5" marker-end="url(#arr2)"/>
+        <text x="262" y="10" fill="#8e44ad" font-size="9" font-family="Lato">→</text>
+        <defs>
+          <marker id="arr2" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto">
+            <path d="M0,0 L0,5 L5,2.5 z" fill="#8e44ad"/>
+          </marker>
+        </defs>
+      </svg>
+      <div class="diagram-label">Oscilación ∥ propagación — Ej: sonido, ondas sísmicas P</div>
+    </div>
+    
+    <div class="margin-note">✦ En ingeniería industrial, las ondas mecánicas son cruciales para el análisis de vibraciones en maquinaria, ensayos no destructivos por ultrasonido y diseño acústico de plantas industriales.</div>
+    
+    <span class="page-number">2</span>
+  `;
+}
+
+function page3_content() {
+  return `
+    <h2 class="section-title">Parámetros y Ecuación de Onda</h2>
+    
+    <div class="param-grid">
+      <div class="param-item">
+        <div class="param-name">Amplitud (A)</div>
+        <div class="param-def">Desplazamiento máximo desde el equilibrio [m]</div>
+      </div>
+      <div class="param-item">
+        <div class="param-name">Longitud de onda (λ)</div>
+        <div class="param-def">Distancia entre crestas consecutivas [m]</div>
+      </div>
+      <div class="param-item">
+        <div class="param-name">Periodo (T)</div>
+        <div class="param-def">Tiempo de un ciclo completo [s]</div>
+      </div>
+      <div class="param-item">
+        <div class="param-name">Frecuencia (f = 1/T)</div>
+        <div class="param-def">Ciclos por segundo [Hz]</div>
+      </div>
+      <div class="param-item">
+        <div class="param-name">Nº de onda (k)</div>
+        <div class="param-def" id="param-k">k = 2π/λ [rad/m]</div>
+      </div>
+      <div class="param-item">
+        <div class="param-name">Frec. angular (ω)</div>
+        <div class="param-def" id="param-w">ω = 2πf [rad/s]</div>
+      </div>
+    </div>
+    
+    <div class="equation-box">
+      <div id="eq-speed"></div>
+      <div class="eq-label">Velocidad de propagación</div>
+    </div>
+    
+    <h3 class="sub-title">Ecuación de Onda (E.D.P.)</h3>
+    <div class="equation-box">
+      <div id="eq-wave-pde"></div>
+      <div class="eq-label">Ecuación diferencial de onda 1D</div>
+    </div>
+    
+    <h3 class="sub-title">Solución de D'Alembert</h3>
+    <div class="equation-box">
+      <div id="eq-dalembert"></div>
+      <div class="eq-label">Solución general</div>
+    </div>
+    
+    <h3 class="sub-title">Onda Senoidal Viajera</h3>
+    <div class="equation-box">
+      <div id="eq-sinusoidal"></div>
+      <div class="eq-label">+ → viaja en –x; – → viaja en +x</div>
+    </div>
+    
+    <!-- Labeled wave diagram -->
+    <div class="diagram-container">
+      <svg viewBox="0 0 360 120" width="100%">
+        <!-- Axis -->
+        <line x1="10" y1="60" x2="350" y2="60" stroke="#c0c8d8" stroke-width="1"/>
+        <text x="345" y="64" fill="#2c3e50" font-size="10" font-family="serif" font-style="italic">x</text>
+        <line x1="30" y1="8" x2="30" y2="112" stroke="#c0c8d8" stroke-width="1"/>
+        <text x="32" y="14" fill="#2c3e50" font-size="10" font-family="serif" font-style="italic">y</text>
+        
+        <!-- Wave -->
+        <path d="M30,60 C55,16 80,16 105,60 C130,104 155,104 180,60 C205,16 230,16 255,60 C280,104 305,104 330,60" 
+          stroke="#2c3e50" stroke-width="2.5" fill="none"/>
+        
+        <!-- A amplitude -->
+        <line x1="55" y1="60" x2="55" y2="16" stroke="#e74c3c" stroke-width="1.5" stroke-dasharray="3,2" marker-end="url(#ra)"/>
+        <text x="58" y="35" fill="#e74c3c" font-size="11" font-family="serif" font-style="italic">A</text>
+        
+        <!-- λ wavelength -->
+        <line x1="30" y1="108" x2="180" y2="108" stroke="#27ae60" stroke-width="1.5" marker-start="url(#ra2)" marker-end="url(#ra2)"/>
+        <text x="100" y="118" fill="#27ae60" font-size="11" font-family="serif" font-style="italic" text-anchor="middle">λ</text>
+        
+        <!-- φ₀ phase -->
+        <circle cx="30" cy="60" r="4" fill="none" stroke="#c9a96e" stroke-width="1.5"/>
+        <text x="34" y="56" fill="#c9a96e" font-size="9" font-family="serif" font-style="italic">φ₀</text>
+        
+        <defs>
+          <marker id="ra" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto">
+            <path d="M0,0 L0,5 L5,2.5 z" fill="#e74c3c"/>
+          </marker>
+          <marker id="ra2" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto">
+            <path d="M0,0 L0,5 L5,2.5 z" fill="#27ae60"/>
+          </marker>
+        </defs>
+      </svg>
+      <div class="diagram-label">Fig. 2 — Onda senoidal con parámetros etiquetados (t = 0)</div>
+    </div>
+    
+    <span class="page-number">3</span>
+  `;
+}
+
+function page4_content() {
+  return `
+    <h2 class="section-title">Principio de Huygens</h2>
+    
+    <p style="position:relative;z-index:1;"><strong>Principio (1678):</strong> Cada punto de un frente de onda puede considerarse como una <em>fuente puntual de ondas esféricas secundarias</em>. La envolvente de estas ondas secundarias determina la posición del nuevo frente de onda.</p>
+    
+    <div class="diagram-container huygens-canvas-container">
+      <canvas id="huygens-canvas" width="340" height="200" style="width:100%; border-radius:6px;"></canvas>
+      <div class="diagram-label">Fig. 3 — Animación del Principio de Huygens: frente plano y circular</div>
+    </div>
+    
+    <div class="quote-block">
+      <em>"Imaginad, si me permitís, la superficie de un estanque en calma. Cada punto que toca una perturbación se convierte en el centro de un nuevo círculo. Así la onda avanza."</em>
+      <div style="text-align:right; font-size:0.72em; color:var(--margin-note); margin-top:4px;">— Christiaan Huygens</div>
+    </div>
+    
+    <h3 class="sub-title">Aplicaciones del Principio</h3>
+    <ul style="font-size:0.82em; padding-left:18px; line-height:1.9; position:relative;z-index:1;">
+      <li><strong>Reflexión:</strong> Las ondas secundarias en la superficie forman el frente reflejado</li>
+      <li><strong>Refracción:</strong> La diferencia de velocidad en el nuevo medio curva el frente</li>
+      <li><strong>Difracción:</strong> Las ondas secundarias en una rendija se propagan en abanico</li>
+    </ul>
+    
+    <div class="margin-note">✦ En 1690, Huygens publicó su "Traité de la Lumière" donde aplica este principio para explicar reflexión y refracción. Anticipó conceptos que Newton no lograría unificar con su teoría corpuscular.</div>
+    
+    <span class="page-number">4</span>
+  `;
+}
+
+function page5_content() {
+  return `
+    <h2 class="section-title">Reflexión y Refracción</h2>
+    
+    <h3 class="sub-title">Ley de la Reflexión</h3>
+    <p style="position:relative;z-index:1;">El ángulo de incidencia es igual al ángulo de reflexión, ambos medidos respecto a la normal a la superficie:</p>
+    <div class="equation-box"><div id="eq-reflection"></div></div>
+    
+    <!-- Reflection simulation -->
+    <div class="sim-container">
+      <div class="sim-title">⚡ Simulación 1 — Reflexión de Ondas</div>
+      <canvas id="reflection-canvas" width="340" height="160" style="width:100%; border-radius:6px; cursor:crosshair;"></canvas>
+      <div class="sim-controls">
+        <label>Ángulo superficie:</label>
+        <input type="range" id="surface-angle" min="0" max="60" value="0" oninput="updateReflectionAngle(this.value)">
+        <span id="angle-display">0°</span>
+      </div>
+    </div>
+    
+    <h3 class="sub-title">Ley de Snell (Refracción)</h3>
+    <div class="equation-box"><div id="eq-snell"></div></div>
+    <p style="position:relative;z-index:1; font-size:0.82em;">El índice de refracción <em>n = c/v</em> relaciona la velocidad de la luz en el vacío con la del medio. Cuando la onda pasa a un medio más denso (n₂ > n₁), se ralentiza y el frente de onda se curva hacia la normal.</p>
+    
+    <!-- Snell diagram -->
+    <div class="diagram-container">
+      <svg viewBox="0 0 340 140" width="100%" class="snell-diagram">
+        <!-- Interface -->
+        <line x1="0" y1="70" x2="340" y2="70" stroke="#2c3e50" stroke-width="2"/>
+        <text x="6" y="65" fill="#27ae60" font-size="10">n₁ (medio 1)</text>
+        <text x="6" y="90" fill="#e74c3c" font-size="10">n₂ &gt; n₁ (medio 2)</text>
+        
+        <!-- Normal line -->
+        <line x1="170" y1="10" x2="170" y2="130" stroke="#c0c8d8" stroke-width="1" stroke-dasharray="4,3"/>
+        
+        <!-- Incident ray -->
+        <line x1="90" y1="15" x2="170" y2="70" stroke="#27ae60" stroke-width="2" marker-end="url(#arri)"/>
+        <!-- Reflected ray -->
+        <line x1="170" y1="70" x2="250" y2="15" stroke="#27ae60" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrr)"/>
+        <!-- Refracted ray -->
+        <line x1="170" y1="70" x2="210" y2="130" stroke="#e74c3c" stroke-width="2" marker-end="url(#arrf)"/>
+        
+        <!-- Angle arcs and labels -->
+        <path d="M170,25 A20,20 0 0,0 153,35" stroke="#27ae60" stroke-width="1" fill="none"/>
+        <text x="138" y="42" fill="#27ae60" font-size="11" font-style="italic">θ₁</text>
+        
+        <path d="M170,25 A20,20 0 0,1 187,35" stroke="#27ae60" stroke-width="1" fill="none" stroke-dasharray="2,2"/>
+        <text x="185" y="42" fill="#27ae60" font-size="11" font-style="italic">θ₁</text>
+        
+        <path d="M170,90 A22,22 0 0,1 182,105" stroke="#e74c3c" stroke-width="1" fill="none"/>
+        <text x="185" y="108" fill="#e74c3c" font-size="11" font-style="italic">θ₂</text>
+        
+        <defs>
+          <marker id="arri" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto"><path d="M0,0 L0,5 L5,2.5 z" fill="#27ae60"/></marker>
+          <marker id="arrr" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto"><path d="M0,0 L0,5 L5,2.5 z" fill="#27ae60"/></marker>
+          <marker id="arrf" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto"><path d="M0,0 L0,5 L5,2.5 z" fill="#e74c3c"/></marker>
+        </defs>
+      </svg>
+      <div class="diagram-label">Fig. 4 — Reflexión y Refracción en una interfaz (n₂ > n₁)</div>
+    </div>
+    
+    <span class="page-number">5</span>
+  `;
+}
+
+function page6_content() {
+  return `
+    <h2 class="section-title">Difracción</h2>
+    
+    <p style="position:relative;z-index:1;"><strong>Principio:</strong> Cuando una onda encuentra un obstáculo o rendija cuyo tamaño es comparable a su longitud de onda, los frentes se curvan al pasar por la abertura. Es consecuencia directa del principio de Huygens: cada punto de la rendija actúa como nueva fuente.</p>
+    
+    <div class="quote-block">
+      <em>"La difracción no es un defecto de la onda, ¡es su virtud más profunda! Revela su naturaleza intrínseca."</em>
+    </div>
+    
+    <div class="sim-container">
+      <div class="sim-title">⚡ Simulación 2 — Difracción en una Rendija</div>
+      <canvas id="diffraction-canvas" width="340" height="200" style="width:100%; border-radius:6px;"></canvas>
+      <div class="sim-controls">
+        <label>Ancho de rendija:</label>
+        <input type="range" id="slit-width" min="5" max="80" value="30" oninput="updateDiffraction()">
+        <span id="slit-display">30 px</span>
+        <label style="margin-left:8px;">Longitud de onda:</label>
+        <input type="range" id="wave-lambda" min="10" max="40" value="20" oninput="updateDiffraction()">
+        <span id="lambda-display">20</span>
+      </div>
+    </div>
+    
+    <h3 class="sub-title">¿Cuándo es importante?</h3>
+    <p style="position:relative;z-index:1; font-size:0.83em;">La difracción es máxima cuando la longitud de onda (λ) es comparable al tamaño de la abertura (a):</p>
+    <div class="equation-box" style="padding:8px; font-size:0.85em;">
+      <span>λ/a ≈ 1 → difracción intensa &nbsp;|&nbsp; λ/a ≪ 1 → difracción débil</span>
+    </div>
+    
+    <h3 class="sub-title">Aplicaciones en Ingeniería</h3>
+    <ul style="font-size:0.82em; padding-left:18px; line-height:1.8; position:relative;z-index:1;">
+      <li><strong>Ultrasonido:</strong> Caracterización de grietas y defectos en materiales</li>
+      <li><strong>Antenas:</strong> Diseño de patrones de radiación y cobertura</li>
+      <li><strong>Óptica:</strong> Redes de difracción en espectroscopía analítica</li>
+    </ul>
+    
+    <div class="margin-note">✦ Fresnel (1818) formuló matemáticamente la difracción integrando el principio de Huygens con la teoría de ondas. Hoy usamos la transformada de Fourier para calcular patrones de difracción.</div>
+    
+    <span class="page-number">6</span>
+  `;
+}
+
+function page7_content() {
+  return `
+    <h2 class="section-title">Interferencia</h2>
+    
+    <p style="position:relative;z-index:1;"><strong>Principio de Superposición:</strong> Cuando dos o más ondas se superponen en un punto, el desplazamiento resultante es la suma algebraica de los desplazamientos individuales.</p>
+    
+    <div class="equation-box"><div id="eq-superposition"></div></div>
+    
+    <div class="param-grid">
+      <div class="param-item">
+        <div class="param-name">🔆 Interferencia Constructiva</div>
+        <div class="param-def">Δr = nλ (n = 0, ±1, ±2,...)<br>Las ondas se refuerzan → máximo</div>
+      </div>
+      <div class="param-item">
+        <div class="param-name">🌑 Interferencia Destructiva</div>
+        <div class="param-def">Δr = (n + ½)λ<br>Las ondas se cancelan → mínimo</div>
+      </div>
+    </div>
+    
+    <div class="sim-container">
+      <div class="sim-title">⚡ Simulación 3 — Experimento de Young (Interferencia de Ondas)</div>
+      <canvas id="interference-canvas" width="340" height="200" style="width:100%; border-radius:6px; cursor:move;" class="interference-canvas"></canvas>
+      <div class="sim-controls">
+        <label>Frecuencia:</label>
+        <input type="range" id="int-freq" min="1" max="6" value="3" step="0.5" oninput="updateInterference()">
+        <span id="int-freq-display">3</span>
+        <label style="margin-left:8px;">Separación:</label>
+        <input type="range" id="int-sep" min="20" max="120" value="60" oninput="updateInterference()">
+        <span id="int-sep-display">60</span>
+      </div>
+    </div>
+    
+    <p style="position:relative;z-index:1; font-size:0.78em; color:var(--margin-note);">Las zonas oscuras (líneas nodales) corresponden a interferencia destructiva. Las zonas brillantes a interferencia constructiva. Arrastra el canvas para explorar.</p>
+    
+    <span class="page-number">7</span>
+  `;
+}
+
+function page8_content() {
+  return `
+    <h2 class="section-title">Ondas Estacionarias</h2>
+    
+    <p style="position:relative;z-index:1;"><strong>Formación:</strong> Superposición de una onda incidente y su reflexión viajando en sentidos opuestos. El resultado es una onda que <em>no se propaga</em>, con puntos fijos (nodos) y puntos de máxima oscilación (antinodos).</p>
+    
+    <div class="equation-box"><div id="eq-standing"></div></div>
+    
+    <!-- Standing wave diagram -->
+    <div class="diagram-container">
+      <svg viewBox="0 0 340 160" width="100%" class="standing-wave-svg" id="standing-svg">
+        <!-- n=1 Fundamental -->
+        <text x="10" y="28" fill="#5d4e37" font-size="10" font-family="serif" font-style="italic">n=1 (fundamental)</text>
+        <line x1="30" y1="35" x2="310" y2="35" stroke="#d0d8e8" stroke-width="1"/>
+        <path id="sw1" d="M30,35 C100,5 240,5 310,35" stroke="#2c3e50" stroke-width="2" fill="none"/>
+        <path d="M30,35 C100,65 240,65 310,35" stroke="#2c3e50" stroke-width="2" fill="none" stroke-dasharray="4,3" opacity="0.4"/>
+        <circle cx="30" cy="35" r="4" fill="#e74c3c" opacity="0.7"/>
+        <circle cx="310" cy="35" r="4" fill="#e74c3c" opacity="0.7"/>
+        <circle cx="170" cy="35" r="4" fill="#27ae60" opacity="0.7"/>
+        <text x="165" y="22" fill="#27ae60" font-size="8">antinodo</text>
+        <text x="14" y="48" fill="#e74c3c" font-size="7">N</text>
+        <text x="305" y="48" fill="#e74c3c" font-size="7">N</text>
+        
+        <!-- n=2 -->
+        <text x="10" y="78" fill="#5d4e37" font-size="10" font-family="serif" font-style="italic">n=2 (2° armónico)</text>
+        <line x1="30" y1="85" x2="310" y2="85" stroke="#d0d8e8" stroke-width="1"/>
+        <path d="M30,85 C80,60 130,60 170,85 C210,110 260,110 310,85" stroke="#2c3e50" stroke-width="2" fill="none"/>
+        <path d="M30,85 C80,110 130,110 170,85 C210,60 260,60 310,85" stroke="#2c3e50" stroke-width="2" fill="none" stroke-dasharray="4,3" opacity="0.4"/>
+        <circle cx="30" cy="85" r="3" fill="#e74c3c" opacity="0.7"/>
+        <circle cx="170" cy="85" r="3" fill="#e74c3c" opacity="0.7"/>
+        <circle cx="310" cy="85" r="3" fill="#e74c3c" opacity="0.7"/>
+        
+        <!-- n=3 -->
+        <text x="10" y="128" fill="#5d4e37" font-size="10" font-family="serif" font-style="italic">n=3 (3° armónico)</text>
+        <line x1="30" y1="135" x2="310" y2="135" stroke="#d0d8e8" stroke-width="1"/>
+        <path d="M30,135 C63,112 97,112 123,135 C150,158 183,158 210,135 C237,112 270,112 310,135" stroke="#2c3e50" stroke-width="2" fill="none"/>
+        <path d="M30,135 C63,158 97,158 123,135 C150,112 183,112 210,135 C237,158 270,158 310,135" stroke="#2c3e50" stroke-width="2" fill="none" stroke-dasharray="4,3" opacity="0.4"/>
+      </svg>
+      <div class="diagram-label">Fig. 5 — Modos de vibración de una cuerda (línea continua = t₁, punteada = t₂)</div>
+    </div>
+    
+    <h3 class="sub-title">Condición de resonancia (cuerda fija-fija)</h3>
+    <div class="equation-box" style="font-size:0.85em;">
+      <div id="eq-resonance"></div>
+    </div>
+    
+    <h3 class="sub-title">Aplicaciones Industriales</h3>
+    <ul style="font-size:0.8em; padding-left:16px; line-height:1.8; position:relative;z-index:1;">
+      <li>Resonancia en tuberías y ductos de ventilación</li>
+      <li>Análisis modal de estructuras (puentes, edificios)</li>
+      <li>Diseño de instrumentos musicales industriales</li>
+      <li>Verificación de integridad de materiales (NDT)</li>
+    </ul>
+    
+    <span class="page-number">8</span>
+  `;
+}
+
+function page9_content() {
+  return `
+    <h2 class="section-title">Efecto Doppler</h2>
+    
+    <p style="position:relative;z-index:1;"><strong>Concepto:</strong> El cambio en la frecuencia percibida por un observador cuando existe movimiento relativo entre la fuente y el observador. Si la fuente se acerca, los frentes de onda se comprimen → mayor frecuencia percibida.</p>
+    
+    <h3 class="sub-title">Ecuación General</h3>
+    <div class="equation-box"><div id="eq-doppler"></div></div>
+    <p style="font-size:0.75em; color:var(--margin-note); text-align:center; position:relative;z-index:1;">v = vel. del sonido | v_o = vel. del observador | v_f = vel. de la fuente<br>Signo + en numerador: observador se acerca. Signo – denominador: fuente se acerca.</p>
+    
+    <div class="sim-container">
+      <div class="sim-title">⚡ Simulación 4 — Efecto Doppler Visual</div>
+      <canvas id="doppler-canvas" width="340" height="180" style="width:100%; border-radius:6px;"></canvas>
+      <div class="sim-controls">
+        <label>Velocidad fuente:</label>
+        <input type="range" id="doppler-speed" min="0" max="4" value="1.5" step="0.1" oninput="updateDoppler()">
+        <span id="doppler-speed-display">1.5</span>
+        <span style="margin-left:4px; font-size:0.7em; color:var(--margin-note);">× vel. onda</span>
+      </div>
+    </div>
+    
+    <h3 class="sub-title">Aplicaciones</h3>
+    <ul style="font-size:0.82em; padding-left:18px; line-height:1.8; position:relative;z-index:1;">
+      <li><strong>Radar y LIDAR:</strong> Medición de velocidades vehiculares</li>
+      <li><strong>Ecografía Doppler:</strong> Flujo sanguíneo en medicina</li>
+      <li><strong>Meteorología:</strong> Radar Doppler para tormentas</li>
+      <li><strong>Astronomía:</strong> Corrimiento al rojo (red-shift)</li>
+    </ul>
+    
+    <div class="margin-note">✦ Christian Doppler describió este efecto en 1842 para la luz estelar. Hipólyte Fizeau lo confirmó para el sonido en 1848. Hoy es fundamental en ingeniería de control de tráfico y monitoreo industrial.</div>
+    
+    <span class="page-number">9</span>
+  `;
+}
+
+function page10_content() {
+  return `
+    <h2 class="section-title">Resumen y Conexiones</h2>
+    <p style="position:relative;z-index:1; font-size:0.82em; margin-bottom:10px;">Haz clic en cada nodo para ver su definición:</p>
+    
+    <div class="concept-map-container">
+      <svg id="concept-map" viewBox="0 0 380 340" width="100%" style="font-family:'Lato',sans-serif;">
+        <!-- Connections -->
+        <g stroke="#d0d8e8" stroke-width="1.5" fill="none">
+          <line x1="190" y1="40" x2="100" y2="100"/>
+          <line x1="190" y1="40" x2="280" y2="100"/>
+          <line x1="100" y1="100" x2="50" y2="175"/>
+          <line x1="100" y1="100" x2="150" y2="175"/>
+          <line x1="280" y1="100" x2="230" y2="175"/>
+          <line x1="280" y1="100" x2="330" y2="175"/>
+          <line x1="50" y1="175" x2="100" y2="255"/>
+          <line x1="150" y1="175" x2="100" y2="255"/>
+          <line x1="230" y1="175" x2="190" y2="255"/>
+          <line x1="330" y1="175" x2="280" y2="255"/>
+        </g>
+        
+        <!-- Nodes -->
+        <g id="cmap-nodes">
+          <!-- Root -->
+          <g class="cmap-node" onclick="showTooltip(event,'perturbacion')" data-node="perturbacion">
+            <rect x="130" y="18" width="120" height="36" rx="8" fill="#2c3e50"/>
+            <text x="190" y="40" fill="white" font-size="11" text-anchor="middle" font-weight="700">Perturbación</text>
+            <text x="190" y="52" fill="#c9a96e" font-size="8" text-anchor="middle">origen de toda onda</text>
+          </g>
+          <!-- Level 2 -->
+          <g class="cmap-node" onclick="showTooltip(event,'viajera')" data-node="viajera">
+            <rect x="36" y="80" width="128" height="36" rx="8" fill="#8e44ad"/>
+            <text x="100" y="101" fill="white" font-size="10" text-anchor="middle" font-weight="700">Onda Viajera</text>
+            <text x="100" y="112" fill="#f0d0ff" font-size="8" text-anchor="middle">y = A sin(kx − ωt)</text>
+          </g>
+          <g class="cmap-node" onclick="showTooltip(event,'huygens')" data-node="huygens">
+            <rect x="216" y="80" width="128" height="36" rx="8" fill="#27ae60"/>
+            <text x="280" y="101" fill="white" font-size="10" text-anchor="middle" font-weight="700">Principio Huygens</text>
+            <text x="280" y="112" fill="#d0ffe0" font-size="8" text-anchor="middle">fuentes secundarias</text>
+          </g>
+          <!-- Level 3 -->
+          <g class="cmap-node" onclick="showTooltip(event,'reflexion')" data-node="reflexion">
+            <rect x="6" y="158" width="90" height="34" rx="8" fill="#e74c3c"/>
+            <text x="51" y="178" fill="white" font-size="10" text-anchor="middle" font-weight="700">Reflexión</text>
+            <text x="51" y="188" fill="#ffe0e0" font-size="7" text-anchor="middle">θᵢ = θᵣ</text>
+          </g>
+          <g class="cmap-node" onclick="showTooltip(event,'refraccion')" data-node="refraccion">
+            <rect x="106" y="158" width="90" height="34" rx="8" fill="#e67e22"/>
+            <text x="151" y="178" fill="white" font-size="10" text-anchor="middle" font-weight="700">Refracción</text>
+            <text x="151" y="188" fill="#fff0d0" font-size="7" text-anchor="middle">n₁sinθ₁=n₂sinθ₂</text>
+          </g>
+          <g class="cmap-node" onclick="showTooltip(event,'difraccion')" data-node="difraccion">
+            <rect x="186" y="158" width="90" height="34" rx="8" fill="#2980b9"/>
+            <text x="231" y="178" fill="white" font-size="10" text-anchor="middle" font-weight="700">Difracción</text>
+            <text x="231" y="188" fill="#d0e8ff" font-size="7" text-anchor="middle">λ/a ≈ 1</text>
+          </g>
+          <g class="cmap-node" onclick="showTooltip(event,'interferencia')" data-node="interferencia">
+            <rect x="286" y="158" width="90" height="34" rx="8" fill="#16a085"/>
+            <text x="331" y="178" fill="white" font-size="10" text-anchor="middle" font-weight="700">Interferencia</text>
+            <text x="331" y="188" fill="#d0fff0" font-size="7" text-anchor="middle">Superposición</text>
+          </g>
+          <!-- Level 4 -->
+          <g class="cmap-node" onclick="showTooltip(event,'estacionaria')" data-node="estacionaria">
+            <rect x="36" y="240" width="130" height="34" rx="8" fill="#5d4e37"/>
+            <text x="101" y="260" fill="white" font-size="10" text-anchor="middle" font-weight="700">Onda Estacionaria</text>
+            <text x="101" y="270" fill="#f0e0c0" font-size="7" text-anchor="middle">nodos y antinodos</text>
+          </g>
+          <g class="cmap-node" onclick="showTooltip(event,'doppler')" data-node="doppler">
+            <rect x="216" y="240" width="130" height="34" rx="8" fill="#c9a96e"/>
+            <text x="281" y="260" fill="white" font-size="10" text-anchor="middle" font-weight="700">Efecto Doppler</text>
+            <text x="281" y="270" fill="#fff8e0" font-size="7" text-anchor="middle">f' = f₀(v±vₒ)/(v∓vf)</text>
+          </g>
+        </g>
+      </svg>
+    </div>
+    
+    <!-- Tooltip for concept map -->
+    <div id="cmap-tooltip" style="background:var(--slate);color:white;padding:10px 14px;border-radius:8px;font-size:0.78em;margin-top:10px;display:none;line-height:1.5;position:relative;z-index:1;box-shadow:0 4px 12px rgba(0,0,0,0.15);">
+      <strong id="cmap-tooltip-title"></strong><br>
+      <span id="cmap-tooltip-text"></span>
+    </div>
+    
+    <span class="page-number" style="right:30px;">10</span>
+  `;
+}
+
+// ===================================================
+// CONCEPT MAP TOOLTIPS
+// ===================================================
+const cmapData = {
+  perturbacion: { title: "Perturbación", text: "Alteración local del estado de equilibrio de un medio. Origen de toda propagación ondulatoria. Sin perturbación, no hay onda." },
+  viajera: { title: "Onda Viajera", text: "Perturbación que se propaga en el espacio transportando energía. Descrita por y(x,t) = A sin(kx ∓ ωt + φ₀)." },
+  huygens: { title: "Principio de Huygens (1678)", text: "Cada punto de un frente de onda es fuente de ondas secundarias. La envolvente de estas ondas define el nuevo frente." },
+  reflexion: { title: "Reflexión", text: "La onda rebota en una superficie. El ángulo de incidencia iguala al de reflexión (θᵢ = θᵣ) respecto a la normal." },
+  refraccion: { title: "Refracción (Ley de Snell)", text: "Cambio de dirección al cambiar de medio. n₁ sin θ₁ = n₂ sin θ₂. Causada por la diferencia de velocidad de propagación." },
+  difraccion: { title: "Difracción", text: "La onda se dobla al pasar por una rendija u obstáculo. Máxima cuando λ ≈ tamaño del obstáculo." },
+  interferencia: { title: "Interferencia", text: "Superposición de dos o más ondas. Constructiva cuando Δr = nλ; destructiva cuando Δr = (n + ½)λ." },
+  estacionaria: { title: "Onda Estacionaria", text: "Superposición de ondas en sentidos opuestos. Crea nodos (reposo) y antinodos (máxima amplitud). Base de la resonancia." },
+  doppler: { title: "Efecto Doppler", text: "Cambio de frecuencia percibida por movimiento relativo fuente-observador. f' = f₀(v ± vₒ)/(v ∓ vf)." }
+};
+
+function showTooltip(e, key) {
+  const d = cmapData[key];
+  const t = document.getElementById('cmap-tooltip');
+  document.getElementById('cmap-tooltip-title').textContent = d.title;
+  document.getElementById('cmap-tooltip-text').textContent = d.text;
+  t.style.display = 'block';
+  // Highlight
+  document.querySelectorAll('.cmap-node rect').forEach(r => {
+    r.style.opacity = '0.6';
+  });
+  e.currentTarget.querySelector('rect').style.opacity = '1';
+  e.currentTarget.querySelector('rect').style.filter = 'brightness(1.2)';
+}
+
+// ===================================================
+// RENDER ENGINE
+// ===================================================
+
+const contentFunctions = {
+  page1_content, page2_content, page3_content, page4_content,
+  page5_content, page6_content, page7_content, page8_content,
+  page9_content, page10_content
+};
+
+function renderSpread(spreadIndex, direction) {
+  const spread = PAGES[spreadIndex];
+  const leftDiv = document.getElementById('page-left');
+  const rightDiv = document.getElementById('page-right');
+  
+  // Kill old p5 instances
+  Object.values(p5Instances).forEach(p => { try { p.remove(); } catch(e){} });
+  p5Instances = {};
+  
+  leftDiv.innerHTML = contentFunctions[spread.left]();
+  rightDiv.innerHTML = contentFunctions[spread.right]() + '<div class="page-flip-overlay" id="flip-overlay"></div>';
+  
+  // Render KaTeX
+  setTimeout(() => {
+    renderKatex();
+    initSimulations(spreadIndex);
+  }, 100);
+  
+  // Update nav
+  document.getElementById('btn-prev').disabled = (spreadIndex === 0);
+  document.getElementById('btn-next').disabled = (spreadIndex === PAGES.length - 1);
+  document.getElementById('page-indicator').textContent = `Páginas ${spreadIndex*2+1} — ${spreadIndex*2+2}`;
+}
+
+function renderKatex() {
+  const eqs = {
+    'eq-speed': 'v = \\lambda f = \\frac{\\omega}{k}',
+    'eq-wave-pde': '\\frac{\\partial^2 y}{\\partial x^2} = \\frac{1}{v^2} \\frac{\\partial^2 y}{\\partial t^2}',
+    'eq-dalembert': 'y(x,t) = f(x - vt) + g(x + vt)',
+    'eq-sinusoidal': 'y(x,t) = A \\sin(kx \\mp \\omega t + \\phi_0)',
+    'eq-reflection': '\\theta_i = \\theta_r',
+    'eq-snell': 'n_1 \\sin\\theta_1 = n_2 \\sin\\theta_2',
+    'eq-superposition': 'y_{\\text{total}}(x,t) = y_1(x,t) + y_2(x,t)',
+    'eq-standing': 'y(x,t) = \\left[2A \\sin(kx)\\right] \\cos(\\omega t)',
+    'eq-resonance': 'f_n = \\frac{n}{2L}\\sqrt{\\frac{T}{\\mu}}, \\quad n = 1, 2, 3, ...',
+    'eq-doppler': "f' = f_0 \\left( \\frac{v \\pm v_o}{v \\mp v_f} \\right)"
+  };
+  
+  Object.entries(eqs).forEach(([id, tex]) => {
+    const el = document.getElementById(id);
+    if (el && window.katex) {
+      try { katex.render(tex, el, { displayMode: true, throwOnError: false }); }
+      catch(e) { el.textContent = tex; }
+    }
+  });
+}
+
+// ===================================================
+// PAGE TRANSITION
+// ===================================================
+function changePage(dir) {
+  if (isAnimating) return;
+  const newSpread = currentSpread + dir;
+  if (newSpread < 0 || newSpread >= PAGES.length) return;
+  
+  isAnimating = true;
+  const overlay = document.getElementById('flip-overlay');
+  if (!overlay) { currentSpread = newSpread; renderSpread(newSpread, dir); isAnimating = false; return; }
+  
+  overlay.classList.remove('flip-active', 'flip-reverse');
+  overlay.style.display = 'block';
+  
+  void overlay.offsetWidth; // reflow
+  
+  if (dir > 0) {
+    overlay.classList.add('flip-active');
+  } else {
+    overlay.classList.add('flip-reverse');
+  }
+  
+  setTimeout(() => {
+    currentSpread = newSpread;
+    renderSpread(newSpread, dir);
+    isAnimating = false;
+  }, 600);
+}
+
+// ===================================================
+// HUYGENS ANIMATION
+// ===================================================
+function initHuygens() {
+  const canvas = document.getElementById('huygens-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let t = 0;
+  
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#f5f8ff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    // --- Plane wave (left half) ---
+    const sourcePoints = [];
+    for (let i = 0; i < 7; i++) sourcePoints.push({ x: 10, y: 20 + i * 27 });
+    
+    // Draw secondary wavefronts
+    sourcePoints.forEach(sp => {
+      const r = (t % 80) * 2;
+      if (r > 0) {
+        ctx.beginPath();
+        ctx.arc(sp.x + r, sp.y, r, -Math.PI/2, Math.PI/2);
+        ctx.strokeStyle = `rgba(44,62,80,${0.3 - r/400})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      // Source dot
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, 3, 0, Math.PI*2);
+      ctx.fillStyle = '#2c3e50'; ctx.fill();
+    });
+    
+    // Envelope (new wavefront)
+    ctx.beginPath();
+    const xEnv = 10 + (t % 80) * 2;
+    ctx.moveTo(xEnv, 10); ctx.lineTo(xEnv, 170);
+    ctx.strokeStyle = '#8e44ad'; ctx.lineWidth = 2.5; ctx.stroke();
+    
+    // Label
+    ctx.fillStyle = '#2c3e50'; ctx.font = '9px Lato';
+    ctx.fillText('Frente plano', 5, 185);
+    ctx.fillStyle = '#8e44ad';
+    ctx.fillText('→ envolvente', xEnv + 3, 30);
+    
+    // --- Circular wave (right half) ---
+    const cx = 265, cy = 100;
+    ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI*2);
+    ctx.fillStyle = '#e74c3c'; ctx.fill();
+    
+    for (let i = 1; i <= 5; i++) {
+      const radius = ((t + i*18) % 90) + 5;
+      ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI*2);
+      ctx.strokeStyle = `rgba(231,76,60,${0.6 - radius/120})`;
+      ctx.lineWidth = 1.5; ctx.stroke();
+      
+      // Secondary sources on a ring
+      if (i === 2) {
+        for (let j = 0; j < 8; j++) {
+          const ang = j * Math.PI / 4;
+          const sx = cx + Math.cos(ang) * radius;
+          const sy = cy + Math.sin(ang) * radius;
+          const sr = ((t) % 50) * 1.2;
+          if (sr > 0) {
+            ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI*2);
+            ctx.strokeStyle = `rgba(142,68,173,${0.15})`;
+            ctx.lineWidth = 0.8; ctx.stroke();
+          }
+        }
+      }
+    }
+    
+    ctx.fillStyle = '#2c3e50'; ctx.font = '9px Lato';
+    ctx.fillText('Frente circular', 215, 185);
+    
+    // Divider
+    ctx.beginPath(); ctx.moveTo(170, 0); ctx.lineTo(170, 190);
+    ctx.strokeStyle = '#d0d8e8'; ctx.lineWidth = 1; ctx.setLineDash([4,3]);
+    ctx.stroke(); ctx.setLineDash([]);
+    
+    t += 0.6;
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+// ===================================================
+// REFLECTION SIMULATION
+// ===================================================
+let reflAngle = 0;
+function initReflection() {
+  const canvas = document.getElementById('reflection-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let t = 0;
+  
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#f0f4ff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    const W = canvas.width, H = canvas.height;
+    const surfY = H * 0.65;
+    
+    // Surface
+    ctx.save();
+    ctx.translate(W/2, surfY);
+    ctx.rotate(reflAngle * Math.PI / 180);
+    ctx.beginPath(); ctx.moveTo(-W/2, 0); ctx.lineTo(W/2, 0);
+    ctx.strokeStyle = '#2c3e50'; ctx.lineWidth = 3; ctx.stroke();
+    // Normal
+    ctx.beginPath(); ctx.moveTo(0, -50); ctx.lineTo(0, 50);
+    ctx.strokeStyle = '#c0c8d8'; ctx.lineWidth = 1; ctx.setLineDash([3,3]); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    
+    // Incoming waves from top-left
+    const srcX = W * 0.25, srcY = 30;
+    const r = (t % 60) * 2.5;
+    for (let i = 0; i < 4; i++) {
+      const ri = (t % 60 + i * 15) * 2.5;
+      if (ri > 0 && ri < 250) {
+        ctx.beginPath(); ctx.arc(srcX, srcY, ri, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(44,62,80,${0.5 - ri/500})`; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+    }
+    ctx.beginPath(); ctx.arc(srcX, srcY, 6, 0, Math.PI*2);
+    ctx.fillStyle = '#2c3e50'; ctx.fill();
+    ctx.fillStyle = '#2c3e50'; ctx.font = '9px Lato';
+    ctx.fillText('Fuente', srcX - 15, srcY - 10);
+    
+    // Reflection source (mirror image geometry)
+    const reflSrcX = W - srcX, reflSrcY = 2 * surfY - srcY;
+    for (let i = 0; i < 4; i++) {
+      const ri = (t % 60 + i * 15) * 2.5;
+      if (ri > 0 && ri < 200) {
+        ctx.beginPath(); ctx.arc(reflSrcX, reflSrcY, ri, Math.PI, Math.PI * 2);
+        ctx.strokeStyle = `rgba(142,68,173,${0.4 - ri/400})`; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+    }
+    
+    ctx.fillStyle = '#8e44ad'; ctx.font = '9px Lato';
+    ctx.fillText('onda reflejada', W - 110, surfY - 20);
+    
+    t += 0.5;
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+function updateReflectionAngle(val) {
+  reflAngle = parseFloat(val);
+  document.getElementById('angle-display').textContent = val + '°';
+}
+
+// ===================================================
+// DIFFRACTION SIMULATION
+// ===================================================
+let diffractionRunning = false;
+function updateDiffraction() {
+  document.getElementById('slit-display').textContent = document.getElementById('slit-width').value + ' px';
+  document.getElementById('lambda-display').textContent = document.getElementById('wave-lambda').value;
+}
+
+function initDiffraction() {
+  const canvas = document.getElementById('diffraction-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let t = 0;
+  
+  function draw() {
+    const slitW = parseInt(document.getElementById('slit-width').value);
+    const lambda = parseInt(document.getElementById('wave-lambda').value);
+    const W = canvas.width, H = canvas.height;
+    const barrierX = W * 0.35;
+    const slitTop = H/2 - slitW/2;
+    const slitBot = H/2 + slitW/2;
+    
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#060c20';
+    ctx.fillRect(0, 0, W, H);
+    
+    // Incoming plane wave (left side)
+    const offset = t % lambda;
+    for (let x = lambda; x < barrierX; x += lambda) {
+      const xPos = x - offset;
+      if (xPos > 0) {
+        ctx.beginPath(); ctx.moveTo(xPos, 0); ctx.lineTo(xPos, H);
+        const alpha = 0.5;
+        ctx.strokeStyle = `rgba(100,150,255,${alpha})`; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+    }
+    
+    // Barrier
+    ctx.fillStyle = '#2c3e50';
+    ctx.fillRect(barrierX, 0, 8, slitTop);
+    ctx.fillRect(barrierX, slitBot, 8, H - slitBot);
+    
+    // Diffracted waves from slit (Huygens sources)
+    const numSources = Math.max(2, Math.floor(slitW / 8));
+    for (let s = 0; s <= numSources; s++) {
+      const srcY = slitTop + (s / numSources) * slitW;
+      const srcX = barrierX + 8;
+      
+      for (let i = 0; i < 8; i++) {
+        const r = (t % lambda + i * lambda) - 5;
+        if (r > 0 && r < W) {
+          ctx.beginPath();
+          ctx.arc(srcX, srcY, r, -Math.PI/2, Math.PI/2);
+          const alpha = Math.max(0, 0.35 - r/W);
+          ctx.strokeStyle = `rgba(100,180,255,${alpha})`; ctx.lineWidth = 1; ctx.stroke();
+        }
+      }
+    }
+    
+    // Slit marker
+    ctx.fillStyle = '#c9a96e'; ctx.font = '9px Lato';
+    ctx.fillText(`a = ${slitW}px`, barrierX - 40, H - 8);
+    
+    t += 0.8;
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+// ===================================================
+// INTERFERENCE SIMULATION
+// ===================================================
+let intFreq = 3, intSep = 60;
+function updateInterference() {
+  intFreq = parseFloat(document.getElementById('int-freq').value);
+  intSep = parseInt(document.getElementById('int-sep').value);
+  document.getElementById('int-freq-display').textContent = intFreq;
+  document.getElementById('int-sep-display').textContent = intSep;
+}
+
+function initInterference() {
+  const canvas = document.getElementById('interference-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let t = 0;
+  
+  function draw() {
+    const W = canvas.width, H = canvas.height;
+    const freq = intFreq;
+    const sep = intSep;
+    const s1x = W/2 - sep/2, s1y = H/2;
+    const s2x = W/2 + sep/2, s2y = H/2;
+    const lambda = 50 / freq;
+    
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#04080f';
+    ctx.fillRect(0, 0, W, H);
+    
+    // Draw interference pattern pixel by pixel (sampled)
+    const step = 4;
+    for (let px = 0; px < W; px += step) {
+      for (let py = 0; py < H; py += step) {
+        const r1 = Math.sqrt((px-s1x)**2 + (py-s1y)**2);
+        const r2 = Math.sqrt((px-s2x)**2 + (py-s2y)**2);
+        const v1 = Math.sin(2*Math.PI*(r1/lambda - freq*t*0.01));
+        const v2 = Math.sin(2*Math.PI*(r2/lambda - freq*t*0.01));
+        const total = (v1 + v2) / 2;
+        const intensity = (total + 1) / 2;
+        // Color: constructive = bright blue, destructive = dark
+        const r = Math.floor(intensity * 30);
+        const g = Math.floor(intensity * 80);
+        const b = Math.floor(intensity * 200);
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.fillRect(px, py, step, step);
+      }
+    }
+    
+    // Source dots
+    ctx.beginPath(); ctx.arc(s1x, s1y, 5, 0, Math.PI*2);
+    ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.beginPath(); ctx.arc(s2x, s2y, 5, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#c9a96e'; ctx.font = '8px Lato';
+    ctx.fillText('S₁', s1x-12, s1y+16);
+    ctx.fillText('S₂', s2x+6, s2y+16);
+    
+    t += 1;
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+// ===================================================
+// DOPPLER SIMULATION
+// ===================================================
+let dopplerSpeed = 1.5;
+function updateDoppler() {
+  dopplerSpeed = parseFloat(document.getElementById('doppler-speed').value);
+  document.getElementById('doppler-speed-display').textContent = dopplerSpeed;
+}
+
+function initDoppler() {
+  const canvas = document.getElementById('doppler-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  
+  let t = 0;
+  let srcX = 30;
+  let srcDir = 1;
+  const srcY = canvas.height / 2;
+  const waveSpeed = 40; // pixels per "frame unit"
+  let waves = [];
+  let emitTimer = 0;
+  const emitInterval = 18;
+  
+  function draw() {
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#04080f'; ctx.fillRect(0, 0, W, H);
+    
+    // Move source
+    srcX += srcDir * dopplerSpeed * 0.8;
+    if (srcX > W - 20) { srcX = W - 20; srcDir = -1; }
+    if (srcX < 20) { srcX = 20; srcDir = 1; }
+    
+    // Emit wave
+    emitTimer++;
+    if (emitTimer >= emitInterval) {
+      waves.push({ ox: srcX, oy: srcY, r: 0, age: 0 });
+      emitTimer = 0;
+    }
+    
+    // Update & draw waves
+    waves = waves.filter(w => w.r < 250);
+    waves.forEach(w => {
+      w.r += waveSpeed * 0.18;
+      w.age++;
+      ctx.beginPath(); ctx.arc(w.ox, w.oy, w.r, 0, Math.PI*2);
+      const alpha = Math.max(0, 0.7 - w.r/250);
+      ctx.strokeStyle = `rgba(80,160,255,${alpha})`; ctx.lineWidth = 1.5; ctx.stroke();
+    });
+    
+    // Source
+    ctx.beginPath(); ctx.arc(srcX, srcY, 8, 0, Math.PI*2);
+    ctx.fillStyle = '#e74c3c'; ctx.fill();
+    ctx.fillStyle = 'white'; ctx.font = '9px Lato';
+    ctx.fillText('v', srcX - 3, srcY + 4);
+    
+    // Frequency indicators
+    ctx.fillStyle = '#c9a96e'; ctx.font = '9px Lato';
+    const dirText = srcDir > 0 ? '→' : '←';
+    ctx.fillText(`Fuente ${dirText}  v=${dopplerSpeed}×v_onda`, 10, 16);
+    ctx.fillStyle = 'rgba(100,200,255,0.7)'; ctx.font = '8px Lato';
+    ctx.fillText('frentes comprimidos → f↑', srcDir > 0 ? srcX + 15 : 10, srcY - 20);
+    ctx.fillText('frentes expandidos → f↓', srcDir > 0 ? 10 : srcX + 15, srcY + 30);
+    
+    t++;
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+// ===================================================
+// INIT SIMULATIONS
+// ===================================================
+function initSimulations(spreadIndex) {
+  switch(spreadIndex) {
+    case 1: // Spread 1: Huygens
+      setTimeout(initHuygens, 200);
+      break;
+    case 2: // Spread 2: Reflection + Diffraction
+      setTimeout(initReflection, 200);
+      setTimeout(initDiffraction, 200);
+      break;
+    case 3: // Spread 3: Interference
+      setTimeout(initInterference, 200);
+      break;
+    case 4: // Spread 4: Doppler
+      setTimeout(initDoppler, 200);
+      break;
+  }
+}
+
+// ===================================================
+// UTILITY FUNCTIONS
+// ===================================================
+function captureScreenshot(format) {
+  html2canvas(document.getElementById('notebook'), {
+    scale: 2,
+    useCORS: true,
+    backgroundColor: null
+  }).then(canvas => {
+    const link = document.createElement('a');
+    if (format === 'png') {
+      link.download = 'cuaderno_ondas.png';
+      link.href = canvas.toDataURL('image/png');
+    } else {
+      link.download = 'cuaderno_ondas.jpg';
+      link.href = canvas.toDataURL('image/jpeg', 0.92);
+    }
+    link.click();
+  }).catch(e => alert('Error al capturar: ' + e.message));
+}
+
+let qrGenerated = false;
+function showQR() {
+  document.getElementById('qr-modal').classList.add('open');
+  if (!qrGenerated) {
+    const container = document.getElementById('qrcode-container');
+    container.innerHTML = '';
+    new QRCode(container, {
+      text: window.location.href || 'https://cuaderno-ondas.edu',
+      width: 200,
+      height: 200,
+      colorDark: '#1a1a2e',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+    qrGenerated = true;
+  }
+}
+
+function copyLink() {
+  navigator.clipboard.writeText(window.location.href)
+    .then(() => alert('¡Enlace copiado al portapapeles!'))
+    .catch(() => {
+      const el = document.createElement('textarea');
+      el.value = window.location.href;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+      alert('¡Enlace copiado!');
+    });
+}
+
+function shareEmail() {
+  const subject = encodeURIComponent('Cuaderno Digital: Movimiento Ondulatorio');
+  const body = encodeURIComponent(`Te comparto este cuaderno interactivo de Movimiento Ondulatorio:\n${window.location.href}`);
+  window.open(`mailto:?subject=${subject}&body=${body}`);
+}
+
+function shareWhatsApp() {
+  const text = encodeURIComponent(`📚 Cuaderno Digital Interactivo: Movimiento Ondulatorio\n${window.location.href}`);
+  window.open(`https://wa.me/?text=${text}`);
+}
+
+function shareLinkedIn() {
+  const url = encodeURIComponent(window.location.href);
+  window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${url}`);
+}
+
+function shareTwitter() {
+  const text = encodeURIComponent('📚 Cuaderno Digital Interactivo: Movimiento Ondulatorio — Física para Ingeniería');
+  const url = encodeURIComponent(window.location.href);
+  window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`);
+}
+
+// ===================================================
+// CHATBOT
+// ===================================================
+const huygensBrain = [
+  {
+    keys: ['onda', 'qué es', 'definicion', 'definición'],
+    response: "Imaginad la superficie de un estanque perturbado por una piedra. Lo que se propaga no es el agua, sino la perturbación misma. Eso es una onda: una alteración que viaja transportando energía y cantidad de movimiento, ¡sin transferir materia neta! Matemáticamente la describimos como y(x,t) = A sin(kx − ωt + φ₀)."
+  },
+  {
+    keys: ['huygens', 'principio', 'frente de onda', 'ondas secundarias'],
+    response: "Ah, mi principio más querido! En 1678 observé que si consideramos cada punto de un frente de onda como una nueva fuente de ondas esféricas secundarias, la envolvente de todas ellas define la posición del frente en el instante siguiente. Así expliqué la reflexión, la refracción... ¡y anticipé la difracción!"
+  },
+  {
+    keys: ['difraccion', 'difracción', 'rendija', 'obstáculo', 'obstaculo'],
+    response: "¡La difracción! Fenómeno maravilloso que confirma mi principio. Cuando una onda encuentra una rendija, cada punto abierto se convierte en nuevo manantial de ondas esféricas. Si la abertura es pequeña comparada con λ, estos focos no tienen vecinos que los limiten y la onda se expande en abanico, como si rodeara la esquina. No es magia, es geometría."
+  },
+  {
+    keys: ['interferencia', 'superposicion', 'superposición', 'young', 'constructiva', 'destructiva'],
+    response: "Cuando dos ondas se encuentran, sus desplazamientos se suman algebraicamente. Si están en fase (Δr = nλ), se refuerzan — interferencia constructiva, ¡la luz se hace más brillante! Si están desfasadas en medio periodo (Δr = (n+½)λ), se anulan mutuamente. Thomas Young demostró esto bellamente con dos rendijas en 1801."
+  },
+  {
+    keys: ['reflexion', 'reflexión', 'refleja', 'ley de reflexion'],
+    response: "La reflexión es tan elegante como simple: el ángulo de incidencia es igual al ángulo de reflexión, ambos medidos respecto a la normal a la superficie (θᵢ = θᵣ). Mi principio lo explica: las ondas secundarias generadas en la superficie forman el frente reflejado. Es el mismo principio que guía la luz en los espejos."
+  },
+  {
+    keys: ['refraccion', 'refracción', 'snell', 'indice', 'índice'],
+    response: "Cuando una onda cambia de medio, su velocidad varía. Si entra a un medio más denso, se ralentiza y el frente de onda se dobla hacia la normal. Willebrord Snellius lo formalizó: n₁sinθ₁ = n₂sinθ₂, donde n = c/v es el índice de refracción. Mi principio de ondas secundarias lo predice geométricamente sin necesidad de álgebra."
+  },
+  {
+    keys: ['estacionaria', 'estacionarias', 'nodo', 'antinodo', 'resonancia'],
+    response: "Las ondas estacionarias son una joya de la física. Cuando una onda incidente y su reflejo se superponen en una cuerda, ciertos puntos permanecen inmóviles para siempre: los nodos. Entre ellos, los antinodos oscilan con amplitud máxima. La ecuación es y(x,t) = [2A sin(kx)] cos(ωt). La resonancia ocurre cuando L = nλ/2."
+  },
+  {
+    keys: ['doppler', 'frecuencia', 'velocidad fuente', 'percibida'],
+    response: "El efecto Doppler es una consecuencia hermosa del movimiento relativo. Si la fuente se acerca, cada nuevo frente de onda se emite desde una posición más cercana al observador, comprimiendo los frentes → mayor frecuencia percibida. La fórmula: f' = f₀ × (v ± v_observador)/(v ∓ v_fuente). Doppler lo describió en 1842."
+  },
+  {
+    keys: ['amplitud', 'longitud de onda', 'periodo', 'frecuencia', 'número de onda'],
+    response: "Los parámetros de una onda son como su firma única. La amplitud A define cuánta energía transporta. La longitud de onda λ es la distancia entre crestas. El periodo T es el tiempo de un ciclo completo; la frecuencia f = 1/T los ciclos por segundo. El número de onda k = 2π/λ y la frecuencia angular ω = 2πf. Relacionados por: v = λf = ω/k."
+  },
+  {
+    keys: ['mecanica', 'mecánica', 'electromagnetica', 'electromagnética', 'transversal', 'longitudinal'],
+    response: "Las ondas mecánicas necesitan un medio material (aire, agua, sólidos) para propagarse; las electromagnéticas viajan incluso en el vacío a la velocidad de la luz. Las transversales oscilan perpendicularmente a la propagación (como en cuerdas o la luz), mientras las longitudinales oscilan en la misma dirección (como el sonido, con compresiones y rarefacciones)."
+  },
+  {
+    keys: ['ingeniería', 'ingenieria', 'industrial', 'aplicacion', 'aplicación'],
+    response: "En ingeniería industrial, las ondas son omnipresentes: el ultrasonido detecta grietas en metales (END), el análisis de vibraciones diagnositca fallas en maquinaria, el diseño acústico de plantas reduce el ruido, y el efecto Doppler en radares mide velocidades. He aquí por qué el movimiento ondulatorio no es mera abstracción, ¡sino herramienta de ingeniero!"
+  },
+  {
+    keys: ['ecuacion', 'ecuación', 'dalembert', 'd\'alembert', 'diferencial'],
+    response: "La ecuación de onda diferencial ∂²y/∂x² = (1/v²)∂²y/∂t² es la ley fundamental que gobierna toda onda. D'Alembert demostró que su solución más general es y(x,t) = f(x−vt) + g(x+vt), donde f y g son funciones arbitrarias. Cualquier forma de onda se propaga sin distorsión a velocidad v. ¡Elegancia matemática pura!"
+  }
+];
+
+function huygensRespond(input) {
+  const lower = input.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  for (const item of huygensBrain) {
+    if (item.keys.some(k => lower.includes(k.normalize('NFD').replace(/[\u0300-\u036f]/g, '')))) {
+      return item.response;
+    }
+  }
+  return "¡Admirable curiosidad, estudiante! Esta pregunta me lleva más allá del movimiento ondulatorio. Os invito a explorar las páginas de este cuaderno: desde la perturbación inicial hasta el efecto Doppler, encontraréis respuesta a la mayoría de vuestras inquietudes. ¿Sobre qué fenómeno ondulatorio deseáis profundizar?";
+}
+
+function sendMessage() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  
+  const messages = document.getElementById('chat-messages');
+  
+  const userMsg = document.createElement('div');
+  userMsg.className = 'msg user';
+  userMsg.textContent = text;
+  messages.appendChild(userMsg);
+  
+  input.value = '';
+  
+  setTimeout(() => {
+    const botMsg = document.createElement('div');
+    botMsg.className = 'msg bot';
+    botMsg.textContent = huygensRespond(text);
+    messages.appendChild(botMsg);
+    messages.scrollTop = messages.scrollHeight;
+  }, 600);
+  
+  messages.scrollTop = messages.scrollHeight;
+}
+
+// ===================================================
+// INITIALIZATION
+// ===================================================
+window.addEventListener('load', () => {
+  renderSpread(0, 1);
+  
+  // Auto-render KaTeX when available
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, { delimiters: [{ left: '$$', right: '$$', display: true }] });
+    }
+  });
+});
+
+// Animate standing wave
+function animateStandingWave() {
+  const svg = document.getElementById('standing-svg');
+  if (!svg) { setTimeout(animateStandingWave, 500); return; }
+  
+  let t = 0;
+  function frame() {
+    const path = document.getElementById('sw1');
+    if (!path) return;
+    const amp = Math.sin(t) * 30;
+    path.setAttribute('d', `M30,35 C100,${35-amp} 240,${35-amp} 310,35`);
+    t += 0.05;
+    requestAnimationFrame(frame);
+  }
+  frame();
+}
+
+setTimeout(animateStandingWave, 2000);
+</script>
+</body>
+</html>
